@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Duch Letniaka</title>
-<meta name="claude:search" content="Kalkulator nalewki cytrynowej w stylu limoncello: wpisujesz alkohole (litry i moc), docelową moc i ilość soku, a strona liczy cytryny, cukier, wodę i gotową ilość. Słój rysuje warstwy składników w proporcjach. Cytrynowo-żółty, mobilny, zapamiętuje ostatnie dane.">
+<meta name="claude:search" content="Kalkulator nalewki cytrynowej w stylu limoncello: wpisujesz alkohole (litry i moc), docelową moc i ilość soku, a strona liczy cytryny, cukier, wodę i gotową ilość. Słój rysuje warstwy składników w proporcjach, a lista pozwala wpisać, ile już dodano i ile zostało. Cytrynowo-żółty, mobilny, zapamiętuje ostatnie dane.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Duch Letniaka">
@@ -65,6 +65,17 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .warn{color:var(--warn);font-weight:600;font-size:14px;margin:8px 0 0}
 .chk{font-size:13px;color:var(--mute);margin-top:10px}
 .copy{margin-top:12px;width:100%}
+.trk{display:grid}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) 112px minmax(92px,auto);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.tr .nm{display:flex;gap:8px;align-items:center}
+.tr .nm b{display:block;line-height:1.2}
+.tr .nm small{display:block;color:var(--mute);font-size:13px;white-space:nowrap}
+.tr .inp input{font-size:17px;padding-right:34px}
+.tr .lf{text-align:right;font:800 20px/1.1 Figtree,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tr .lf small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.lf.ok{color:var(--leaf)}
+.lf.over{color:var(--warn)}
+@media(max-width:400px){.tr{grid-template-columns:minmax(0,1fr) 96px minmax(78px,auto);gap:8px}.tr .lf{font-size:18px}}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.out{order:-1}}
 @media(max-width:440px){.res{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.fig{min-height:300px}.it .v{font-size:22px}}
 @media(prefers-reduced-motion:no-preference){.layer{transition:y .35s,height .35s}}
@@ -111,8 +122,16 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
       <div class="it"><i class="sw" style="background:var(--wat)"></i><span>Woda</span><span class="v" id="rWod">0<small>L</small></span></div>
     </div>
   </div>
+  <p class="hint" id="jarHint" hidden>Pełny kolor: już w słoju. Kreskowane: jeszcze do dodania.</p>
   <div class="big sec"><span>Gotowej nalewki</span><span class="v" id="rTot">0 L</span></div>
   <p class="warn" id="warn" hidden></p>
+
+  <div class="sec">
+    <h2>Co już dodałeś</h2>
+    <div class="trk" id="trk"></div>
+    <p class="hint" id="trkSum"></p>
+    <button class="add" id="clrDod" type="button">Wyczyść dodane (nowy nastaw)</button>
+  </div>
   <p class="chk" id="chk"></p>
   <button class="copy" id="copy" type="button">Kopiuj przepis</button>
 </section>
@@ -122,10 +141,17 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <script>
 {
 const DEF={alc:[{l:5,p:91},{l:1,p:78}],moc:38,sok:"",cytNa:22,cukNa:1.4,sokNa:1.4,cukV:0.6};
+const NODOD={cyt:"",alc:"",sok:"",cuk:"",wod:""};
 const KEY="duchLetniaka.v1";
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.alc))S=structuredClone(DEF);
+if(!S.dod||typeof S.dod!=="object")S.dod={...NODOD};
+for(const k in NODOD)if(S.dod[k]===undefined)S.dod[k]="";
+/* key, name, unit, decimals, colour */
+const TR=[["alc","Alkohol","L",2,"alc"],["sok","Sok","L",2,"juice"],["cuk","Cukier","kg",2,"sug"],["wod","Woda","L",2,"wat"]];
+const need=k=>({cyt:R.cyt,alc:R.vol,sok:R.sok,cuk:R.cuk,wod:Math.max(R.wod,0)})[k]||0;
+const tracking=()=>TR.some(t=>num(S.dod[t[0]])>0);
 const $=id=>document.getElementById(id);
 const num=v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:0};
 const f=(n,d=2)=>n.toLocaleString("pl-PL",{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -139,6 +165,25 @@ function rows(){
     <button class="del" type="button" data-del="${i}" aria-label="Usuń wiersz">×</button></div>`).join("");
 }
 function fields(){for(const k of["moc","sok","cytNa","cukNa","sokNa","cukV"])$(k).value=S[k]}
+function trkRows(){
+  $("trk").innerHTML=TR.map(([k,n,u,d,c])=>`<div class="tr">
+    <div class="nm"><i class="sw" style="background:var(--${c})"></i><div><b>${n}</b><small id="n_${k}"></small></div></div>
+    <div class="inp"><input id="d_${k}" data-d="${k}" type="number" inputmode="decimal" step="${d?0.1:1}" min="0" placeholder="0" value="${S.dod[k]}" aria-label="${n}: już dodane"><span>${u}</span></div>
+    <div class="lf" id="z_${k}"></div></div>`).join("");
+}
+function trkCalc(){
+  let done=0,cnt=0;
+  for(const[k,,u,d]of TR){
+    const nd=need(k),dd=num(S.dod[k]),rem=nd-dd,eps=d?0.005:0.5,z=$("z_"+k);
+    $("n_"+k).textContent="potrzeba "+f(nd,d)+" "+u;
+    if(nd>0)cnt++;
+    if(nd>0&&Math.abs(rem)<eps){z.className="lf ok";z.innerHTML=`✓<small>gotowe</small>`;done++}
+    else if(rem<0){z.className="lf over";z.innerHTML=`${f(-rem,d)} ${u}<small>za dużo</small>`}
+    else{z.className="lf";z.innerHTML=`${f(rem,d)} ${u}<small>zostało</small>`}
+  }
+  $("trkSum").textContent=tracking()?`Gotowe ${done} z ${cnt}. Wpisuj sumę tego, co już dodałeś.`:"Wpisuj na bieżąco, ile już dodałeś, a zobaczysz, ile zostało.";
+  $("jarHint").hidden=!tracking();
+}
 
 function calc(){
   const vol=S.alc.reduce((s,a)=>s+num(a.l),0);
@@ -163,7 +208,7 @@ function calc(){
   else if(wod<0){w.hidden=false;w.textContent=`Za mało alkoholu na ${f(moc*100,0)}%: zabraknie ${f(-wod)} L objętości. Obniż moc albo dolej mocniejszego.`}
   else w.hidden=true;
   $("chk").textContent=`Sprawdzenie: ${f(vol)} + ${f(sok)} + ${f(Math.max(wod,0))} + ${f(cuk*num(S.cukV))} (cukier) = ${f(vol+sok+Math.max(wod,0)+cuk*num(S.cukV))} L`;
-  draw();save();
+  trkCalc();draw();save();
 }
 
 const s=$("jar");
@@ -171,14 +216,19 @@ function draw(){
   const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
   const jw=Math.min(W-8,H*0.55),x0=(W-jw)/2,top=34,bot=H-10,neck=jw*0.62,nx=(W-neck)/2;
   const body=bot-top-26;
-  const parts=[["alc",R.vol],["juice",R.sok],["sug",R.cuk*num(S.cukV)],["wat",Math.max(R.wod,0)]];
+  const parts=[["alc",R.vol,"alc"],["juice",R.sok,"sok"],["sug",R.cuk*num(S.cukV),"cuk"],["wat",Math.max(R.wod,0),"wod"]];
   const tot=parts.reduce((a,p)=>a+p[1],0)||1;
-  const fill=body*0.96;
+  const fill=body*0.96,trk=tracking(),lx=x0+5,lw=jw-10;
   let y=bot-6,layers="";
-  for(const[c,v]of parts){const h=fill*v/tot;y-=h;layers+=`<rect class="layer" x="${x0+5}" y="${y}" width="${jw-10}" height="${Math.max(h,0)}" fill="var(--${c})"/>`}
+  for(const[c,v,k]of parts){
+    const h=Math.max(fill*v/tot,0);y-=h;
+    const nd=need(k),fr=!trk?1:nd>0?Math.min(1,num(S.dod[k])/nd):0,hs=h*fr;
+    layers+=`<rect class="layer" x="${lx}" y="${y+h-hs}" width="${lw}" height="${hs}" fill="var(--${c})"/>`;
+    if(h-hs>0.5)layers+=`<rect x="${lx}" y="${y}" width="${lw}" height="${h-hs}" fill="var(--${c})" opacity=".3"/><rect x="${lx}" y="${y}" width="${lw}" height="${h-hs}" fill="url(#hp)"/><line x1="${lx}" x2="${lx+lw}" y1="${y+h-hs}" y2="${y+h-hs}" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="4 3"/>`;
+  }
   const clip=`M${x0+14} ${top+26} L${x0+jw-14} ${top+26} Q${x0+jw} ${top+30} ${x0+jw} ${top+46} L${x0+jw} ${bot-16} Q${x0+jw} ${bot} ${x0+jw-16} ${bot} L${x0+16} ${bot} Q${x0} ${bot} ${x0} ${bot-16} L${x0} ${top+46} Q${x0} ${top+30} ${x0+14} ${top+26}Z`;
   const lemon=(cx,cy,r,rot)=>`<g transform="translate(${cx} ${cy}) rotate(${rot})"><ellipse rx="${r}" ry="${r*.72}" fill="var(--juice)" stroke="color-mix(in srgb,var(--ink) 35%,transparent)" stroke-width="1"/><circle cx="${r}" r="${r*.16}" fill="var(--juice)"/><ellipse rx="${r*.55}" ry="${r*.22}" cx="${-r*.15}" cy="${-r*.28}" fill="#fff" opacity=".45"/></g>`;
-  s.innerHTML=`<defs><clipPath id="cl"><path d="${clip}"/></clipPath><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>
+  s.innerHTML=`<defs><clipPath id="cl"><path d="${clip}"/></clipPath><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient><pattern id="hp" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.5" height="8" fill="var(--ink)" opacity=".22"/></pattern></defs>
   <rect x="${nx}" y="${top}" width="${neck}" height="22" rx="5" fill="var(--leaf)"/>
   <rect x="${nx+4}" y="${top+4}" width="${neck-8}" height="4" rx="2" fill="#fff" opacity=".25"/>
   <g clip-path="url(#cl)">${layers}${R.cyt>0?lemon(x0+jw*.32,bot-fill*.22,jw*.12,-18)+lemon(x0+jw*.66,bot-fill*.42,jw*.1,24)+lemon(x0+jw*.45,bot-fill*.68,jw*.09,8):""}<rect x="${x0}" y="${top}" width="${jw}" height="${bot-top}" fill="url(#gl)"/></g>
@@ -189,7 +239,8 @@ const ro=new ResizeObserver(draw);ro.observe(s);
 
 document.addEventListener("input",e=>{
   const t=e.target;
-  if(t.dataset.i!==undefined){S.alc[+t.dataset.i][t.dataset.k]=t.value;calc()}
+  if(t.dataset.d!==undefined){S.dod[t.dataset.d]=t.value;calc()}
+  else if(t.dataset.i!==undefined){S.alc[+t.dataset.i][t.dataset.k]=t.value;calc()}
   else if(t.id in DEF){S[t.id]=t.value;calc()}
 });
 document.addEventListener("click",e=>{
@@ -198,12 +249,18 @@ document.addEventListener("click",e=>{
 });
 $("addAlc").onclick=()=>{S.alc.push({l:"",p:""});rows();calc();$("l"+(S.alc.length-1)).focus()};
 $("reset").onclick=()=>{for(const k of["cytNa","cukNa","sokNa","cukV"])S[k]=DEF[k];fields();calc()};
+const clr=$("clrDod");
+clr.onclick=()=>{
+  if(clr.dataset.sure!=="1"){clr.dataset.sure="1";clr.textContent="Na pewno? Stuknij jeszcze raz";setTimeout(()=>{clr.dataset.sure="";clr.textContent="Wyczyść dodane (nowy nastaw)"},3000);return}
+  S.dod={...NODOD};clr.dataset.sure="";clr.textContent="Wyczyść dodane (nowy nastaw)";trkRows();calc();
+};
 $("copy").onclick=async()=>{
-  const t=`Duch Letniaka – ${f(R.moc*100,0)}%\nCytryny: ${R.cyt} szt\nAlkohol: ${f(R.vol)} L (etanol ${f(R.eta)} L)\nSok: ${f(R.sok)} L\nCukier: ${f(R.cuk)} kg\nWoda: ${f(Math.max(R.wod,0))} L\nGotowe: ${f(R.tot)} L`;
+  let t=`Duch Letniaka – ${f(R.moc*100,0)}%\nCytryny: ${R.cyt} szt\nAlkohol: ${f(R.vol)} L (etanol ${f(R.eta)} L)\nSok: ${f(R.sok)} L\nCukier: ${f(R.cuk)} kg\nWoda: ${f(Math.max(R.wod,0))} L\nGotowe: ${f(R.tot)} L`;
+  if(tracking())t+="\n\nZostało do dodania:\n"+TR.map(([k,n,u,d])=>{const r=need(k)-num(S.dod[k]);return `${n}: ${r<0?"za dużo o "+f(-r,d):f(Math.max(r,0),d)} ${u}`}).join("\n");
   try{await navigator.clipboard.writeText(t);$("copy").textContent="Skopiowano ✓"}catch(e){$("copy").textContent="Nie udało się skopiować"}
   setTimeout(()=>$("copy").textContent="Kopiuj przepis",1800);
 };
-rows();fields();calc();
+rows();fields();trkRows();calc();
 }
 </script>
 </body>
