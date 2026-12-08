@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duch Letniaka</title>
+<meta name="claude:search" content="Kalkulator nalewki cytrynowej w stylu limoncello: wpisujesz alkohole (litry i moc), docelową moc i ilość soku, a strona liczy cytryny, cukier, wodę i gotową ilość. Słój rysuje warstwy składników w proporcjach. Cytrynowo-żółty, mobilny, zapamiętuje ostatnie dane.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Duch Letniaka">
+<meta name="theme-color" content="#ffe24a">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a kitchen tool used with sticky fingers
+   IDEA a lemon-liqueur jar label: the recipe card written on the bottle
+   PICTURE a glass jar whose layers (alcohol, juice, syrup, water) fill to the batch size
+   COLOUR lemon yellow ground, white panels, leaf green accent, near-black ink
+   TYPE DM Serif Display + Figtree
+   LAYOUT laptop: inputs left, jar + results right; phone: title, results + jar, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#ffe24a,#16150a);--ink:light-dark(#1f1c05,#f6f0cf);--panel:light-dark(#fffdf3,#22200f);--line:light-dark(#e7d77a,#3d3a1e);--leaf:light-dark(#2e6b23,#8fd07a);--mute:light-dark(#5c5630,#b8b08a);--alc:light-dark(#d8eef4,#5b7c86);--juice:light-dark(#f7c80a,#e0b400);--sug:light-dark(#fff4c2,#cbbf84);--wat:light-dark(#9fd3f0,#3f7fa3);--warn:#c2361b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font:400 clamp(36px,6vw,52px)/1.05 "DM Serif Display",Georgia,serif;letter-spacing:-.02em;margin:8px 0 4px}
+.sub{margin:0 0 20px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+h2{font:800 17px/1.2 Figtree,sans-serif;margin:0 0 12px}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:end}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+.inp{position:relative}
+.inp input{width:100%;font:600 18px Figtree,sans-serif;padding:10px 38px 10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:46px}
+.inp span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:15px;pointer-events:none}
+input:focus,button:focus-visible{outline:3px solid var(--leaf);outline-offset:1px}
+input::placeholder{color:var(--mute);opacity:.8}
+button{font:600 15px Figtree,sans-serif;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;padding:0 14px}
+button:active{transform:translateY(1px)}
+.del{padding:0;font-size:22px;line-height:1}
+.add{margin-top:10px;width:100%;border-style:dashed}
+.sum{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:15px}
+.sum b{white-space:nowrap}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sec{margin-top:18px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:stretch}
+.fig{position:relative;min-height:380px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.list{display:grid;gap:10px;align-content:start}
+.it{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.sw{width:14px;height:14px;border-radius:4px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);align-self:center}
+.it .v{font:800 26px/1 Figtree,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.it .v small{font-size:15px;font-weight:600;color:var(--mute);margin-left:3px}
+.big{background:var(--leaf);color:var(--panel);border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big .v{font:400 clamp(40px,7vw,56px)/1 "DM Serif Display",Georgia,serif;white-space:nowrap}
+.lem{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lem .v{font:400 clamp(40px,7vw,56px)/1 "DM Serif Display",Georgia,serif;white-space:nowrap}
+.warn{color:var(--warn);font-weight:600;font-size:14px;margin:8px 0 0}
+.chk{font-size:13px;color:var(--mute);margin-top:10px}
+.copy{margin-top:12px;width:100%}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.out{order:-1}}
+@media(max-width:440px){.res{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.fig{min-height:300px}.it .v{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.layer{transition:y .35s,height .35s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Duch Letniaka</h1>
+<p class="sub">Liczydełko nalewki cytrynowej. Wpisz, co masz, resztę policzy samo.</p>
+
+<div class="grid">
+<section class="panel">
+  <h2>Alkohol, który masz</h2>
+  <div class="rows" id="alcRows"></div>
+  <button class="add" id="addAlc" type="button">+ dodaj alkohol</button>
+  <div class="sum"><span>Razem <b id="sumL">0 L</b></span><span>Czysty etanol <b id="sumE">0 L</b></span></div>
+
+  <div class="sec pair">
+    <div><label for="moc">Docelowa moc</label><div class="inp"><input id="moc" type="number" inputmode="decimal" step="0.5"><span>%</span></div></div>
+    <div><label for="sok">Sok z cytryn (zmierzony)</label><div class="inp"><input id="sok" type="number" inputmode="decimal" step="0.1"><span>L</span></div></div>
+  </div>
+  <p class="hint" id="sokHint"></p>
+
+  <details>
+    <summary>Proporcje przepisu</summary>
+    <div class="pair">
+      <div><label for="cytNa">Cytryn na 3,5 L etanolu</label><div class="inp"><input id="cytNa" type="number" inputmode="decimal"><span>szt</span></div></div>
+      <div><label for="cukNa">Cukru na 3,5 L etanolu</label><div class="inp"><input id="cukNa" type="number" inputmode="decimal" step="0.1"><span>kg</span></div></div>
+      <div><label for="sokNa">Soku z 22 cytryn</label><div class="inp"><input id="sokNa" type="number" inputmode="decimal" step="0.1"><span>L</span></div></div>
+      <div><label for="cukV">Objętość 1 kg cukru</label><div class="inp"><input id="cukV" type="number" inputmode="decimal" step="0.05"><span>L</span></div></div>
+    </div>
+    <button class="add" id="reset" type="button">Przywróć wartości z arkusza</button>
+  </details>
+</section>
+
+<section class="panel out">
+  <div class="lem"><h2 style="margin:0">Kup cytryn</h2><span class="v" id="rCyt">0 szt</span></div>
+  <div class="res sec">
+    <div class="fig"><svg id="jar" role="img" aria-label="Słój z warstwami składników"></svg></div>
+    <div class="list">
+      <div class="it"><i class="sw" style="background:var(--alc)"></i><span>Alkohol</span><span class="v" id="rAlc">0<small>L</small></span></div>
+      <div class="it"><i class="sw" style="background:var(--juice)"></i><span>Sok</span><span class="v" id="rSok">0<small>L</small></span></div>
+      <div class="it"><i class="sw" style="background:var(--sug)"></i><span>Cukier</span><span class="v" id="rCuk">0<small>kg</small></span></div>
+      <div class="it"><i class="sw" style="background:var(--wat)"></i><span>Woda</span><span class="v" id="rWod">0<small>L</small></span></div>
+    </div>
+  </div>
+  <div class="big sec"><span>Gotowej nalewki</span><span class="v" id="rTot">0 L</span></div>
+  <p class="warn" id="warn" hidden></p>
+  <p class="chk" id="chk"></p>
+  <button class="copy" id="copy" type="button">Kopiuj przepis</button>
+</section>
+</div>
+</div>
+
+<script>
+{
+const DEF={alc:[{l:5,p:91},{l:1,p:78}],moc:38,sok:"",cytNa:22,cukNa:1.4,sokNa:1.4,cukV:0.6};
+const KEY="duchLetniaka.v1";
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.alc))S=structuredClone(DEF);
+const $=id=>document.getElementById(id);
+const num=v=>{const n=parseFloat(String(v).replace(",","."));return isFinite(n)?n:0};
+const f=(n,d=2)=>n.toLocaleString("pl-PL",{minimumFractionDigits:d,maximumFractionDigits:d});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let R={};
+
+function rows(){
+  $("alcRows").innerHTML=S.alc.map((a,i)=>`<div class="row">
+    <div>${i===0?'<label for="l0">Pojemność</label>':''}<div class="inp"><input id="l${i}" data-i="${i}" data-k="l" type="number" inputmode="decimal" step="0.1" value="${a.l}"><span>L</span></div></div>
+    <div>${i===0?'<label for="p0">Moc</label>':''}<div class="inp"><input id="p${i}" data-i="${i}" data-k="p" type="number" inputmode="decimal" step="1" value="${a.p}"><span>%</span></div></div>
+    <button class="del" type="button" data-del="${i}" aria-label="Usuń wiersz">×</button></div>`).join("");
+}
+function fields(){for(const k of["moc","sok","cytNa","cukNa","sokNa","cukV"])$(k).value=S[k]}
+
+function calc(){
+  const vol=S.alc.reduce((s,a)=>s+num(a.l),0);
+  const eta=S.alc.reduce((s,a)=>s+num(a.l)*num(a.p)/100,0);
+  const cyt=eta>0?Math.ceil(eta/3.5*num(S.cytNa)-1e-9):0;
+  const sokEst=cyt/22*num(S.sokNa);
+  const sok=S.sok===""?sokEst:num(S.sok);
+  const cuk=eta/3.5*num(S.cukNa);
+  const moc=num(S.moc)/100;
+  const tot=moc>0?eta/moc:0;
+  const wod=tot-vol-sok-cuk*num(S.cukV);
+  R={vol,eta,cyt,sokEst,sok,cuk,tot,wod,moc};
+  $("sumL").textContent=f(vol)+" L";$("sumE").textContent=f(eta)+" L";
+  $("sok").placeholder="ok. "+f(sokEst,1);
+  $("sokHint").textContent=S.sok===""?`Puste pole = szacunek ok. ${f(sokEst,1)} L z ${cyt} cytryn. Wpisz, ile faktycznie wyciśniesz.`:`Z ${cyt} cytryn wychodzi zwykle ok. ${f(sokEst,1)} L.`;
+  $("rCyt").textContent=cyt+" szt";
+  const set=(id,v,u)=>{$(id).innerHTML=`${f(v)}<small>${u}</small>`};
+  set("rAlc",vol,"L");set("rSok",sok,"L");set("rCuk",cuk,"kg");set("rWod",Math.max(wod,0),"L");
+  $("rTot").textContent=f(tot)+" L";
+  const w=$("warn");
+  if(moc<=0){w.hidden=false;w.textContent="Podaj docelową moc."}
+  else if(wod<0){w.hidden=false;w.textContent=`Za mało alkoholu na ${f(moc*100,0)}%: zabraknie ${f(-wod)} L objętości. Obniż moc albo dolej mocniejszego.`}
+  else w.hidden=true;
+  $("chk").textContent=`Sprawdzenie: ${f(vol)} + ${f(sok)} + ${f(Math.max(wod,0))} + ${f(cuk*num(S.cukV))} (cukier) = ${f(vol+sok+Math.max(wod,0)+cuk*num(S.cukV))} L`;
+  draw();save();
+}
+
+const s=$("jar");
+function draw(){
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const jw=Math.min(W-8,H*0.55),x0=(W-jw)/2,top=34,bot=H-10,neck=jw*0.62,nx=(W-neck)/2;
+  const body=bot-top-26;
+  const parts=[["alc",R.vol],["juice",R.sok],["sug",R.cuk*num(S.cukV)],["wat",Math.max(R.wod,0)]];
+  const tot=parts.reduce((a,p)=>a+p[1],0)||1;
+  const fill=body*0.96;
+  let y=bot-6,layers="";
+  for(const[c,v]of parts){const h=fill*v/tot;y-=h;layers+=`<rect class="layer" x="${x0+5}" y="${y}" width="${jw-10}" height="${Math.max(h,0)}" fill="var(--${c})"/>`}
+  const clip=`M${x0+14} ${top+26} L${x0+jw-14} ${top+26} Q${x0+jw} ${top+30} ${x0+jw} ${top+46} L${x0+jw} ${bot-16} Q${x0+jw} ${bot} ${x0+jw-16} ${bot} L${x0+16} ${bot} Q${x0} ${bot} ${x0} ${bot-16} L${x0} ${top+46} Q${x0} ${top+30} ${x0+14} ${top+26}Z`;
+  const lemon=(cx,cy,r,rot)=>`<g transform="translate(${cx} ${cy}) rotate(${rot})"><ellipse rx="${r}" ry="${r*.72}" fill="var(--juice)" stroke="color-mix(in srgb,var(--ink) 35%,transparent)" stroke-width="1"/><circle cx="${r}" r="${r*.16}" fill="var(--juice)"/><ellipse rx="${r*.55}" ry="${r*.22}" cx="${-r*.15}" cy="${-r*.28}" fill="#fff" opacity=".45"/></g>`;
+  s.innerHTML=`<defs><clipPath id="cl"><path d="${clip}"/></clipPath><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>
+  <rect x="${nx}" y="${top}" width="${neck}" height="22" rx="5" fill="var(--leaf)"/>
+  <rect x="${nx+4}" y="${top+4}" width="${neck-8}" height="4" rx="2" fill="#fff" opacity=".25"/>
+  <g clip-path="url(#cl)">${layers}${R.cyt>0?lemon(x0+jw*.32,bot-fill*.22,jw*.12,-18)+lemon(x0+jw*.66,bot-fill*.42,jw*.1,24)+lemon(x0+jw*.45,bot-fill*.68,jw*.09,8):""}<rect x="${x0}" y="${top}" width="${jw}" height="${bot-top}" fill="url(#gl)"/></g>
+  <path d="${clip}" fill="none" stroke="color-mix(in srgb,var(--ink) 55%,transparent)" stroke-width="2"/>
+  <text x="${W/2}" y="16" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${f(R.tot,1)} L · ${f(R.moc*100,0)}%</text>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(s);
+
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.i!==undefined){S.alc[+t.dataset.i][t.dataset.k]=t.value;calc()}
+  else if(t.id in DEF){S[t.id]=t.value;calc()}
+});
+document.addEventListener("click",e=>{
+  const d=e.target.closest("[data-del]");
+  if(d){S.alc.splice(+d.dataset.del,1);if(!S.alc.length)S.alc.push({l:"",p:""});rows();calc()}
+});
+$("addAlc").onclick=()=>{S.alc.push({l:"",p:""});rows();calc();$("l"+(S.alc.length-1)).focus()};
+$("reset").onclick=()=>{for(const k of["cytNa","cukNa","sokNa","cukV"])S[k]=DEF[k];fields();calc()};
+$("copy").onclick=async()=>{
+  const t=`Duch Letniaka – ${f(R.moc*100,0)}%\nCytryny: ${R.cyt} szt\nAlkohol: ${f(R.vol)} L (etanol ${f(R.eta)} L)\nSok: ${f(R.sok)} L\nCukier: ${f(R.cuk)} kg\nWoda: ${f(Math.max(R.wod,0))} L\nGotowe: ${f(R.tot)} L`;
+  try{await navigator.clipboard.writeText(t);$("copy").textContent="Skopiowano ✓"}catch(e){$("copy").textContent="Nie udało się skopiować"}
+  setTimeout(()=>$("copy").textContent="Kopiuj przepis",1800);
+};
+rows();fields();calc();
+}
+</script>
+</body>
+</html>
